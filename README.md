@@ -1,111 +1,114 @@
 # Rocksmith to Guitar Rig Bridge
 
-Use your **Rocksmith Real Tone Cable** as a guitar input for **Guitar Rig 6** on Windows, with low latency and without locking your speakers in exclusive mode (so other apps can still play sound).
+Use your **Rocksmith Real Tone Cable** with **Guitar Rig 6** on Windows and hear it through your normal speakers, while keeping other apps able to play sound.
 
-## What this is
+## How it works
 
-This project is a small set of tools and notes for a simple goal: plug in a Rocksmith cable, run Guitar Rig 6, and hear your guitar through your normal Windows speakers/headphones.
+Audio is routed like this:
 
-It also includes a small WASAPI bridge (`GR6CableBridge`) for setups that route audio through VB-CABLE.
+**Rocksmith Real Tone Cable -> Guitar Rig 6 -> CABLE Input (VB-CABLE) -> CABLE Output -> GR6CableBridge -> your speakers**
+
+- Guitar Rig 6 processes your guitar in real time (real Guitar Rig 6 standalone).
+- VB-CABLE carries the processed audio.
+- `GR6CableBridge` sends the audio from CABLE Output to your speakers.
 
 ## What you need
 
 - Windows 10 or 11
-- Rocksmith Real Tone Cable (or another guitar USB interface that shows up in Windows)
+- Rocksmith Real Tone Cable (plugged in)
 - Native Instruments Guitar Rig 6 (standalone)
-- (Optional, for the VB-CABLE setup) VB-Audio VB-CABLE
-- (Optional, for building from source) Visual Studio Build Tools (C++) and CMake
+- VB-Audio VB-CABLE
+- KoordASIO (used by Guitar Rig 6 as its ASIO driver)
+- Visual Studio Build Tools (C++) and CMake (only needed to build the bridge)
 
-## Setup (recommended)
+## Setup
 
-This is the simplest setup and the one to try first.
+1. **Install VB-CABLE** and confirm these devices exist in Windows Sound:
+   - Playback: `CABLE Input (VB-Audio Virtual Cable)`
+   - Recording: `CABLE Output (VB-Audio Virtual Cable)`
 
-1. Plug in your Rocksmith Real Tone Cable.
-2. Open **Guitar Rig 6**.
-3. In Guitar Rig 6, open audio settings (`File > Audio and MIDI Settings` / `Options > Audio`).
-4. Set the driver to **WASAPI (Shared Mode)**.
-5. Set the input to **Microphone (Rocksmith USB Guitar Adapter)**.
-6. Set the output to your normal speakers/headphones (for example **Speakers (Realtek USB Audio)**).
-7. Apply the settings and play.
+2. **Install KoordASIO** and configure it (`C:\Users\<you>\.KoordASIO.toml`):
 
-If it works, you're done. Other apps should still be able to play audio through the same speakers.
+   ```toml
+   backend = "Windows WASAPI"
+   bufferSizeSamples = 480
 
-## Setup (VB-CABLE bridge)
+   [input]
+   device = "Microphone (Rocksmith USB Guitar Adapter)"
+   suggestedLatencySeconds = 0.0
+   wasapiExclusiveMode = false
 
-Use this if you want to route Guitar Rig's output through VB-CABLE and then to your speakers.
+   [output]
+   device = "CABLE Input (VB-Audio Virtual Cable)"
+   suggestedLatencySeconds = 0.0
+   wasapiExclusiveMode = false
+   ```
 
-**Signal path:** Rocksmith cable -> Guitar Rig 6 -> CABLE Input -> CABLE Output -> GR6CableBridge -> your speakers
+3. **Set Guitar Rig 6 audio**:
+   - Driver: `ASIO KoordASIO`
+   - Input: Rocksmith USB Guitar Adapter
+   - Output: CABLE Input (VB-Audio Virtual Cable)
 
-1. Install VB-CABLE and make sure `CABLE Input` / `CABLE Output` are visible in Windows sound devices.
-2. Set Guitar Rig 6 input to your Rocksmith cable.
-3. Set Guitar Rig 6 output to **CABLE Input (VB-Audio Virtual Cable)**.
-4. Build or run `GR6CableBridge` and point it at your real speakers:
+4. **Build and run the bridge** (sends CABLE Output to your speakers):
 
-```powershell
-.\GR6CableBridge\build\Release\GR6CableBridge.exe --capture "CABLE Output" --render "Realtek USB Audio" --buffer-ms 100
-```
+   ```powershell
+   cmake -S .\GR6CableBridge -B .\GR6CableBridge\build
+   cmake --build .\GR6CableBridge\build --config Release
+   .\GR6CableBridge\build\Release\GR6CableBridge.exe --capture "CABLE Output" --render "Realtek USB Audio" --buffer-ms 100
+   ```
 
-### Bridge options
+   Replace `Realtek USB Audio` with part of your speaker/headphone device name if needed.
 
-- `--capture "<name>"` - capture device name to listen to (default: `CABLE Output`)
-- `--render "<name>"` - playback device name to send audio to (default: `Realtek USB Audio`)
-- `--buffer-ms <n>` - buffer size in milliseconds (default is small; `100` is a safe starting point)
+5. Play your guitar in Guitar Rig 6.
 
-## Building from source
+## Bridge options
 
-### GR6CableBridge (CMake)
-
-```powershell
-cmake -S .\GR6CableBridge -B .\GR6CableBridge\build
-cmake --build .\GR6CableBridge\build --config Release
-```
-
-### ToneToCable (test tone)
-
-```powershell
-cl /nologo /EHsc /std:c++17 /O2 ToneToCable.cpp /link ole32.lib uuid.lib
-```
+- `--capture "<name>"` - device to capture from (default: `CABLE Output`)
+- `--render "<name>"` - device to play to (default: `Realtek USB Audio`)
+- `--buffer-ms <n>` - buffer size in ms (100 is a safe starting point)
 
 ## Troubleshooting
 
-### I can see the meter moving in Guitar Rig, but I can't hear anything
+### No sound, but Guitar Rig's meter is moving
 
-- Make sure Guitar Rig's output is set to the right device (your speakers, or `CABLE Input` if you're using the bridge).
-- If you're using the bridge, make sure it is running and pointing at the right devices.
-- Run `ToneToCable.exe --sec 5` to send a test tone into CABLE Input. If you hear the tone, the bridge/cable path is working and the problem is in Guitar Rig's output settings.
+- Make sure the bridge is running.
+- Make sure Guitar Rig output is set to `CABLE Input (VB-Audio Virtual Cable)`.
+- Run the test tone to check the cable/bridge path:
 
-### Sound is crackling, popping, or garbled
+  ```powershell
+  .\ToneToCable.exe --sec 5
+  ```
 
-- This is usually a **sample rate mismatch**. Make sure CABLE Input and CABLE Output are using the same sample rate (48 kHz is a good default).
-- Increase the buffer size. For the bridge, try `--buffer-ms 100`.
-- Make sure Guitar Rig and your audio devices are using the same sample rate where possible.
+  If you hear the tone, the bridge is working and the issue is Guitar Rig's output/device setup.
 
-### Other apps lose sound when Guitar Rig is running
+### Crackling, popping, or garbled sound
 
-- Guitar Rig is probably using an exclusive audio mode.
-- Switch Guitar Rig to **WASAPI (Shared Mode)** instead of an exclusive ASIO setup.
-- If you use ASIO4ALL, it may take exclusive control of devices.
+- **Sample rate mismatch is the most common cause.** CABLE Input and CABLE Output must use the same sample rate (48 kHz recommended).
+- Raise the KoordASIO buffer size (for example `480`).
+- Raise the bridge buffer: `--buffer-ms 100`.
 
-### VB-CABLE changes don't seem to apply
+### VB-CABLE settings don't take effect
 
-- Restart the VB-CABLE device and Windows audio service (admin PowerShell):
+Restart the VB-CABLE device and Windows audio (admin PowerShell):
 
 ```powershell
 .\Restart-VBCableDevice.ps1
 ```
 
-- A full reboot is not usually required, but it can help if Windows keeps the old device state.
+### Guitar Rig doesn't use KoordASIO after restart
+
+- Confirm `C:\Users\<you>\.KoordASIO.toml` is correct.
+- In Guitar Rig 6, reselect `ASIO KoordASIO` and confirm the input/output channels.
 
 ## What's in this repo
 
-- `GR6CableBridge/` - small WASAPI bridge that copies audio from CABLE Output to a playback device
-- `GR6AudioBridge/` - tool for listing Windows audio sessions/devices
-- `ToneToCable.cpp` - simple test tone generator for CABLE Input
-- `Restart-VBCableDevice.ps1` - restarts the VB-CABLE device without rebooting
-- `Launch-GR6-ASIO4ALL.ps1` - helper script for launching Guitar Rig with ASIO4ALL
-- `Evidence.MD` - notes from troubleshooting and testing
+- `GR6CableBridge/` - WASAPI bridge (CABLE Output -> speakers)
+- `GR6AudioBridge/` - lists Windows audio sessions/devices
+- `ToneToCable.cpp` - plays a test tone into CABLE Input
+- `Restart-VBCableDevice.ps1` - restarts VB-CABLE without rebooting
+- `Evidence.MD` - troubleshooting notes
 
 ## Notes
 
-- This project is not affiliated with Native Instruments, Ubisoft, VB-Audio, or ASIO4ALL.
+- This project is not affiliated with Native Instruments, Ubisoft, VB-Audio, or KoordASIO.
 - Product names belong to their respective owners.
