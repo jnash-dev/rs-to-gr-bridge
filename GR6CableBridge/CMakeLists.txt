@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.25)
+project(GR6CableBridge LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 17)
+add_executable(GR6CableBridge main.cpp)
+target_link_libraries(GR6CableBridge PRIVATE ole32 uuid winmm avrt)
+target_compile_definitions(GR6CableBridge PRIVATE UNICODE _UNICODE)

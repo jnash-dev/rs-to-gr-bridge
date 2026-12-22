@@ -1,0 +1,72 @@
+# Build outputs
+**/build/
+**/x64/
+**/Release/
+**/Debug/
+*.obj
+*.pdb
+*.ilk
+*.exp
+*.lib
+*.log
+
+# OS/editor
+.DS_Store
+Thumbs.db
+.vs/
+.vscode/
+
+# Node
+node_modules/
+
+# Local temp/artifacts
+*.tmp
+
+# Unrelated / bulky workspace content (not part of RS-to-GR-Bridge)
+Audacity4/
+BearRadioTV/
+Carla/
+TrueXInput-1.7.10/
+understory/
+opencode-monitor/
+explorer-workspaces/
+cleanbrowse-extension/
+gr6-audio-work-*.tar.gz
+
+# Large binaries / backups (exceed GitHub limits or not source)
+AudioConfigBackup/GuitarRig6.exe.original
+GR6Patched/Guitar Rig 6.exe
+*.tar.gz
+
+# Unrelated to RS-to-GR-Bridge (removed from history)
+Clear-StandbyIfNeeded.ps1
+compile_ph.bat
+debug_fix.py
+find_dump.py
+ghidra_scripts/
+LaunchCarla.cmd
+mcp-test.js
+mcp-test.json
+MonitorLauncher/
+opencode.jsonc
+README_decomp_tools.md
+reports/
+Restart-GPUDriver.ps1
+Setup-GPUResetTask.ps1
+SixteenthNoteCount.ny
+tools/
+GR6VSTHost/
+GR6VSTHost.exe
+VBCABLE_ControlPanel_patched.exe
+asio4all64_patched*.dll
+
+AudioConfigBackup/Audacity_StartMenu_original.lnk
+
+ToneToCable.cpp
+ToneToCable.exe
+Evidence.MD
+
+*.exe
+!GR6CableBridge.exe
+*.dll
+*.cmd
