@@ -47,10 +47,8 @@ EXTERN_C const CLSID CLSID_MMDeviceEnumerator = {
     0xBCDE0395, 0xE52F, 0x467C, {0x8E, 0x3D, 0xC4, 0x57, 0x92, 0x91, 0x69, 0x2E}};
 EXTERN_C const IID IID_IMMDeviceEnumerator = {
     0xA95664D2, 0x9614, 0x4F35, {0xA7, 0x46, 0xDE, 0x8D, 0xB6, 0x36, 0x17, 0xE6}};
-EXTERN_C const IID IID_IMMEndpoint = {
-    0x1BE09E19, 0x9A31, 0x4987, {0x8A, 0x05, 0x68, 0x12, 0x9E, 0xDC, 0xC1, 0x2A}};
-EXTERN_C const IID IID_IAudioClient = {
-    0x1CB9AD4C, 0xDBFA, 0x4C32, {0xB1, 0x78, 0xC2, 0xF5, 0x68, 0xA7, 0x03, 0xB2}};
+EXTERN_C const IID IID_IMMEndpoint = {0x1BE09E19, 0x9A31, 0x4987, {0x8A, 0x05, 0x68, 0x12, 0x9E, 0xDC, 0xC1, 0x2A}};
+EXTERN_C const IID IID_IAudioClient = {0x1CB9AD4C, 0xDBFA, 0x4C32, {0xB1, 0x78, 0xC2, 0xF5, 0x68, 0xA7, 0x03, 0xB2}};
 EXTERN_C const IID IID_IAudioSessionManager2 = {
     0x77AA99A0, 0x1BD6, 0x484F, {0x8B, 0xC7, 0x2C, 0x65, 0x4C, 0x9A, 0x9B, 0x6F}};
 EXTERN_C const IID IID_IAudioSessionEnumerator = {
@@ -62,46 +60,43 @@ EXTERN_C const IID IID_IAudioCaptureClient = {
 
 namespace {
 
-constexpr const wchar_t* kGrKey = L"Software\\Native Instruments\\Guitar Rig 6";
-constexpr const wchar_t* kDeviceValue = L"AB2 AudioDevice";
-constexpr const wchar_t* kBackupValue = L"AB2 AudioDevice.GR6AudioBridgeBackup";
-constexpr const wchar_t* kRateBackup = L"AB2 AudioSampleRate.GR6AudioBridgeBackup";
-constexpr const wchar_t* kBlockBackup = L"AB2 AudioBlockSize.GR6AudioBridgeBackup";
+constexpr const wchar_t *kGrKey = L"Software\\Native Instruments\\Guitar Rig 6";
+constexpr const wchar_t *kDeviceValue = L"AB2 AudioDevice";
+constexpr const wchar_t *kBackupValue = L"AB2 AudioDevice.GR6AudioBridgeBackup";
+constexpr const wchar_t *kRateBackup = L"AB2 AudioSampleRate.GR6AudioBridgeBackup";
+constexpr const wchar_t *kBlockBackup = L"AB2 AudioBlockSize.GR6AudioBridgeBackup";
 const std::wstring kSharedPrefix = L"WASAPI (Shared Mode) ";
-constexpr const wchar_t* kProcessName = L"Guitar Rig 6.exe";
+constexpr const wchar_t *kProcessName = L"Guitar Rig 6.exe";
 
 // ---------------------------------------------------------------------------
 // Small helpers
 // ---------------------------------------------------------------------------
 
 std::wstring lower(std::wstring s) {
-    std::transform(s.begin(), s.end(), s.begin(), [](wchar_t c) {
-        return static_cast<wchar_t>(std::towlower(c));
-    });
+    std::transform(s.begin(), s.end(), s.begin(), [](wchar_t c) { return static_cast<wchar_t>(std::towlower(c)); });
     return s;
 }
 
-bool contains(const std::wstring& haystack, const std::wstring& needle) {
+bool contains(const std::wstring &haystack, const std::wstring &needle) {
     return haystack.find(needle) != std::wstring::npos;
 }
 
-bool isSharedModeDevice(const std::wstring& device) {
+bool isSharedModeDevice(const std::wstring &device) {
     const std::wstring l = lower(device);
-    return contains(l, L"wasapi") && contains(l, L"shared mode") &&
-           !contains(l, L"exclusive");
+    return contains(l, L"wasapi") && contains(l, L"shared mode") && !contains(l, L"exclusive");
 }
 
-bool isExclusiveDevice(const std::wstring& device) {
+bool isExclusiveDevice(const std::wstring &device) {
     const std::wstring l = lower(device);
     return contains(l, L"exclusive") || contains(l, L"asio");
 }
 
-void trimTrailingNul(std::wstring& s) {
-    while (!s.empty() && s.back() == L'\0') s.pop_back();
+void trimTrailingNul(std::wstring &s) {
+    while (!s.empty() && s.back() == L'\0')
+        s.pop_back();
 }
 
-std::wstring regGetString(HKEY root, const wchar_t* subKey,
-                          const wchar_t* valueName) {
+std::wstring regGetString(HKEY root, const wchar_t *subKey, const wchar_t *valueName) {
     HKEY hk = nullptr;
     if (RegOpenKeyExW(root, subKey, 0, KEY_READ, &hk) != ERROR_SUCCESS) {
         return {};
@@ -112,8 +107,7 @@ std::wstring regGetString(HKEY root, const wchar_t* subKey,
     std::wstring result;
     if (rc == ERROR_SUCCESS && type == REG_SZ && size >= sizeof(wchar_t)) {
         result.assign(size / sizeof(wchar_t), L'\0');
-        rc = RegQueryValueExW(hk, valueName, nullptr, &type,
-                              reinterpret_cast<LPBYTE>(result.data()), &size);
+        rc = RegQueryValueExW(hk, valueName, nullptr, &type, reinterpret_cast<LPBYTE>(result.data()), &size);
         if (rc == ERROR_SUCCESS) {
             trimTrailingNul(result);
         } else {
@@ -124,46 +118,38 @@ std::wstring regGetString(HKEY root, const wchar_t* subKey,
     return result;
 }
 
-bool regSetString(HKEY root, const wchar_t* subKey, const wchar_t* valueName,
-                  const std::wstring& value) {
+bool regSetString(HKEY root, const wchar_t *subKey, const wchar_t *valueName, const std::wstring &value) {
     HKEY hk = nullptr;
-    LONG rc = RegCreateKeyExW(root, subKey, 0, nullptr, 0,
-                              KEY_READ | KEY_WRITE, nullptr, &hk, nullptr);
-    if (rc != ERROR_SUCCESS) return false;
-    rc = RegSetValueExW(hk, valueName, 0, REG_SZ,
-                        reinterpret_cast<const BYTE*>(value.c_str()),
+    LONG rc = RegCreateKeyExW(root, subKey, 0, nullptr, 0, KEY_READ | KEY_WRITE, nullptr, &hk, nullptr);
+    if (rc != ERROR_SUCCESS)
+        return false;
+    rc = RegSetValueExW(hk, valueName, 0, REG_SZ, reinterpret_cast<const BYTE *>(value.c_str()),
                         static_cast<DWORD>((value.size() + 1) * sizeof(wchar_t)));
     RegCloseKey(hk);
     return rc == ERROR_SUCCESS;
 }
 
-DWORD regGetDword(HKEY root, const wchar_t* subKey,
-                  const wchar_t* valueName, DWORD fallback = 0) {
+DWORD regGetDword(HKEY root, const wchar_t *subKey, const wchar_t *valueName, DWORD fallback = 0) {
     HKEY hk = nullptr;
     DWORD result = fallback;
     if (RegOpenKeyExW(root, subKey, 0, KEY_READ, &hk) == ERROR_SUCCESS) {
         DWORD size = sizeof(result);
         DWORD type = 0;
-        RegQueryValueExW(hk, valueName, nullptr, &type,
-                         reinterpret_cast<LPBYTE>(&result), &size);
+        RegQueryValueExW(hk, valueName, nullptr, &type, reinterpret_cast<LPBYTE>(&result), &size);
         RegCloseKey(hk);
     }
     return result;
 }
 
-void regSetDword(HKEY root, const wchar_t* subKey, const wchar_t* valueName,
-                 DWORD value) {
+void regSetDword(HKEY root, const wchar_t *subKey, const wchar_t *valueName, DWORD value) {
     HKEY hk = nullptr;
-    if (RegCreateKeyExW(root, subKey, 0, nullptr, 0, KEY_WRITE, nullptr, &hk,
-                        nullptr) == ERROR_SUCCESS) {
-        RegSetValueExW(hk, valueName, 0, REG_DWORD,
-                       reinterpret_cast<const BYTE*>(&value), sizeof(value));
+    if (RegCreateKeyExW(root, subKey, 0, nullptr, 0, KEY_WRITE, nullptr, &hk, nullptr) == ERROR_SUCCESS) {
+        RegSetValueExW(hk, valueName, 0, REG_DWORD, reinterpret_cast<const BYTE *>(&value), sizeof(value));
         RegCloseKey(hk);
     }
 }
 
-void regDeleteValue(HKEY root, const wchar_t* subKey,
-                    const wchar_t* valueName) {
+void regDeleteValue(HKEY root, const wchar_t *subKey, const wchar_t *valueName) {
     HKEY hk = nullptr;
     if (RegOpenKeyExW(root, subKey, 0, KEY_WRITE, &hk) == ERROR_SUCCESS) {
         RegDeleteValueW(hk, valueName);
@@ -173,7 +159,8 @@ void regDeleteValue(HKEY root, const wchar_t* subKey,
 
 bool isGrRunning() {
     HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-    if (snap == INVALID_HANDLE_VALUE) return false;
+    if (snap == INVALID_HANDLE_VALUE)
+        return false;
     PROCESSENTRY32W pe{};
     pe.dwSize = sizeof(pe);
     bool found = false;
@@ -193,16 +180,15 @@ bool isGrRunning() {
 // Core Audio: find the endpoint that other apps actually play through.
 // ---------------------------------------------------------------------------
 
-std::wstring propertyString(IMMDevice* device, REFPROPERTYKEY key) {
-    IPropertyStore* store = nullptr;
+std::wstring propertyString(IMMDevice *device, REFPROPERTYKEY key) {
+    IPropertyStore *store = nullptr;
     if (FAILED(device->OpenPropertyStore(STGM_READ, &store)) || !store) {
         return {};
     }
     PROPVARIANT pv;
     PropVariantInit(&pv);
     std::wstring value;
-    if (SUCCEEDED(store->GetValue(key, &pv)) && pv.vt == VT_LPWSTR &&
-        pv.pwszVal) {
+    if (SUCCEEDED(store->GetValue(key, &pv)) && pv.vt == VT_LPWSTR && pv.pwszVal) {
         value = pv.pwszVal;
     }
     PropVariantClear(&pv);
@@ -211,19 +197,19 @@ std::wstring propertyString(IMMDevice* device, REFPROPERTYKEY key) {
 }
 
 struct EndpointNames {
-    std::wstring friendly;   // e.g. "Speakers (Realtek USB Audio)"
-    std::wstring desc;       // e.g. "Realtek USB Audio"
+    std::wstring friendly; // e.g. "Speakers (Realtek USB Audio)"
+    std::wstring desc;     // e.g. "Realtek USB Audio"
 };
 
 EndpointNames defaultRenderEndpoint() {
     EndpointNames result;
-    IMMDeviceEnumerator* enumerator = nullptr;
-    HRESULT hr = CoCreateInstance(CLSID_MMDeviceEnumerator, nullptr,
-                                  CLSCTX_ALL, IID_IMMDeviceEnumerator,
-                                  reinterpret_cast<void**>(&enumerator));
-    if (FAILED(hr) || !enumerator) return result;
+    IMMDeviceEnumerator *enumerator = nullptr;
+    HRESULT hr = CoCreateInstance(CLSID_MMDeviceEnumerator, nullptr, CLSCTX_ALL, IID_IMMDeviceEnumerator,
+                                  reinterpret_cast<void **>(&enumerator));
+    if (FAILED(hr) || !enumerator)
+        return result;
 
-    IMMDevice* device = nullptr;
+    IMMDevice *device = nullptr;
     hr = enumerator->GetDefaultAudioEndpoint(eRender, eMultimedia, &device);
     if (SUCCEEDED(hr) && device) {
         result.friendly = propertyString(device, PKEY_Device_FriendlyName);
@@ -240,35 +226,32 @@ EndpointNames defaultRenderEndpoint() {
 std::vector<std::wstring> knownSharedDevices() {
     std::vector<std::wstring> devices;
     HKEY hk = nullptr;
-    if (RegOpenKeyExW(HKEY_CURRENT_USER, kGrKey, 0, KEY_READ, &hk) !=
-        ERROR_SUCCESS) {
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, kGrKey, 0, KEY_READ, &hk) != ERROR_SUCCESS) {
         return devices;
     }
     const std::wstring prefix = L"AB2 AudioIO [";
     for (DWORD i = 0; i < 512; ++i) {
         wchar_t name[512]{};
         DWORD needed = 512;
-        LONG rc = RegEnumValueW(hk, i, name, &needed, nullptr, nullptr,
-                                nullptr, nullptr);
-        if (rc == ERROR_NO_MORE_ITEMS) break;
-        if (rc != ERROR_SUCCESS) continue;
+        LONG rc = RegEnumValueW(hk, i, name, &needed, nullptr, nullptr, nullptr, nullptr);
+        if (rc == ERROR_NO_MORE_ITEMS)
+            break;
+        if (rc != ERROR_SUCCESS)
+            continue;
         const std::wstring raw(name, needed);
-        if (raw.compare(0, prefix.size(), prefix) != 0 ||
-            raw.size() <= prefix.size() + 1) {
+        if (raw.compare(0, prefix.size(), prefix) != 0 || raw.size() <= prefix.size() + 1) {
             continue;
         }
-        const std::wstring dev =
-            raw.substr(prefix.size(), raw.size() - prefix.size() - 1);
-        if (isSharedModeDevice(dev)) devices.push_back(dev);
+        const std::wstring dev = raw.substr(prefix.size(), raw.size() - prefix.size() - 1);
+        if (isSharedModeDevice(dev))
+            devices.push_back(dev);
     }
     RegCloseKey(hk);
     // Shorter names are the canonical ones Guitar Rig originally stored
     // (e.g. "Realtek USB Audio" rather than "Speakers (Realtek USB Audio)"),
     // and they carry the full input/output routing we want to keep.
     std::sort(devices.begin(), devices.end(),
-              [](const std::wstring& a, const std::wstring& b) {
-                  return a.size() < b.size();
-              });
+              [](const std::wstring &a, const std::wstring &b) { return a.size() < b.size(); });
     return devices;
 }
 
@@ -281,35 +264,35 @@ std::wstring chooseSharedDevice() {
     // Match an existing Guitar Rig entry against the live endpoint. Windows
     // often reports "Speakers (Realtek USB Audio)" while Guitar Rig stored
     // just "Realtek USB Audio", so compare as substrings.
-    for (const std::wstring& dev : known) {
-        const std::wstring base =
-            dev.substr(kSharedPrefix.size());
+    for (const std::wstring &dev : known) {
+        const std::wstring base = dev.substr(kSharedPrefix.size());
         const std::wstring h = lower(base);
         const std::wstring f = lower(endpoint.friendly);
         const std::wstring d = lower(endpoint.desc);
-        if ((!h.empty() && contains(f, h)) || (!h.empty() && contains(d, h)) ||
-            (!f.empty() && contains(h, f)) || (!d.empty() && contains(h, d))) {
+        if ((!h.empty() && contains(f, h)) || (!h.empty() && contains(d, h)) || (!f.empty() && contains(h, f)) ||
+            (!d.empty() && contains(h, d))) {
             return dev;
         }
     }
 
-    if (!endpoint.friendly.empty()) return kSharedPrefix + endpoint.friendly;
-    if (!endpoint.desc.empty()) return kSharedPrefix + endpoint.desc;
-    if (!known.empty()) return known.front();
+    if (!endpoint.friendly.empty())
+        return kSharedPrefix + endpoint.friendly;
+    if (!endpoint.desc.empty())
+        return kSharedPrefix + endpoint.desc;
+    if (!known.empty())
+        return known.front();
     return {};
 }
 
 // Give the newly selected device a sane output routing if it has none yet.
 // (Matches the user's existing ASIO4ALL setup: stereo outputs 0/1.)
-void ensureRouting(const std::wstring& device) {
-    if (device.empty()) return;
-    const std::wstring valueName =
-        L"AB2 AudioIO [" + device + L"]";
-    const std::wstring existing =
-        regGetString(HKEY_CURRENT_USER, kGrKey, valueName.c_str());
+void ensureRouting(const std::wstring &device) {
+    if (device.empty())
+        return;
+    const std::wstring valueName = L"AB2 AudioIO [" + device + L"]";
+    const std::wstring existing = regGetString(HKEY_CURRENT_USER, kGrKey, valueName.c_str());
     if (existing.empty()) {
-        regSetString(HKEY_CURRENT_USER, kGrKey, valueName.c_str(),
-                     L"O0 0,O1 1,");
+        regSetString(HKEY_CURRENT_USER, kGrKey, valueName.c_str(), L"O0 0,O1 1,");
     }
 }
 
@@ -318,15 +301,14 @@ struct FormatInfo {
     DWORD sampleRate = 0;
 };
 
-FormatInfo mixFormat(IMMDevice* device) {
+FormatInfo mixFormat(IMMDevice *device) {
     FormatInfo result;
-    IAudioClient* client = nullptr;
-    if (FAILED(device->Activate(IID_IAudioClient, CLSCTX_ALL, nullptr,
-                                reinterpret_cast<void**>(&client))) ||
+    IAudioClient *client = nullptr;
+    if (FAILED(device->Activate(IID_IAudioClient, CLSCTX_ALL, nullptr, reinterpret_cast<void **>(&client))) ||
         !client) {
         return result;
     }
-    WAVEFORMATEX* format = nullptr;
+    WAVEFORMATEX *format = nullptr;
     if (SUCCEEDED(client->GetMixFormat(&format)) && format) {
         result.channels = format->nChannels;
         result.sampleRate = format->nSamplesPerSec;
@@ -337,18 +319,15 @@ FormatInfo mixFormat(IMMDevice* device) {
 }
 
 FormatInfo defaultFormat(EDataFlow flow) {
-    IMMDeviceEnumerator* enumerator = nullptr;
-    if (FAILED(CoCreateInstance(CLSID_MMDeviceEnumerator, nullptr, CLSCTX_ALL,
-                                IID_IMMDeviceEnumerator,
-                                reinterpret_cast<void**>(&enumerator))) ||
+    IMMDeviceEnumerator *enumerator = nullptr;
+    if (FAILED(CoCreateInstance(CLSID_MMDeviceEnumerator, nullptr, CLSCTX_ALL, IID_IMMDeviceEnumerator,
+                                reinterpret_cast<void **>(&enumerator))) ||
         !enumerator) {
         return {};
     }
-    IMMDevice* device = nullptr;
+    IMMDevice *device = nullptr;
     FormatInfo result;
-    if (SUCCEEDED(enumerator->GetDefaultAudioEndpoint(flow, eMultimedia,
-                                                      &device)) &&
-        device) {
+    if (SUCCEEDED(enumerator->GetDefaultAudioEndpoint(flow, eMultimedia, &device)) && device) {
         result = mixFormat(device);
         device->Release();
     }
@@ -359,22 +338,27 @@ FormatInfo defaultFormat(EDataFlow flow) {
 // Normalise the channel map and sample rate to the real shared-mode formats.
 // Stale entries (e.g. 4 inputs / outputs on channels 4-5, or 192 kHz) make
 // Guitar Rig open the stream with invalid channel indices -> silent input.
-void fixInputSettings(const std::wstring& device, bool quiet = false) {
-    if (device.empty() || !isSharedModeDevice(device)) return;
+void fixInputSettings(const std::wstring &device, bool quiet = false) {
+    if (device.empty() || !isSharedModeDevice(device))
+        return;
 
     const FormatInfo out = defaultFormat(eRender);
     const FormatInfo in = defaultFormat(eCapture);
 
     std::wstring mapping;
-    if (in.channels >= 2) mapping += L"I0 0,I1 1,";
-    else if (in.channels == 1) mapping += L"I0 0,";
-    if (out.channels >= 2) mapping += L"O0 0,O1 1,";
-    else if (out.channels == 1) mapping += L"O0 0,";
-    if (mapping.empty()) mapping = L"I0 0,I1 1,O0 0,O1 1,";
+    if (in.channels >= 2)
+        mapping += L"I0 0,I1 1,";
+    else if (in.channels == 1)
+        mapping += L"I0 0,";
+    if (out.channels >= 2)
+        mapping += L"O0 0,O1 1,";
+    else if (out.channels == 1)
+        mapping += L"O0 0,";
+    if (mapping.empty())
+        mapping = L"I0 0,I1 1,O0 0,O1 1,";
 
     const std::wstring ioName = L"AB2 AudioIO [" + device + L"]";
-    const std::wstring ioOld =
-        regGetString(HKEY_CURRENT_USER, kGrKey, ioName.c_str());
+    const std::wstring ioOld = regGetString(HKEY_CURRENT_USER, kGrKey, ioName.c_str());
     const std::wstring ioBackupName = ioName + L".GR6AudioBridgeBackup";
     if (regGetString(HKEY_CURRENT_USER, kGrKey, ioBackupName.c_str()).empty()) {
         regSetString(HKEY_CURRENT_USER, kGrKey, ioBackupName.c_str(), ioOld);
@@ -385,48 +369,36 @@ void fixInputSettings(const std::wstring& device, bool quiet = false) {
         DWORD currentRate = 0;
         DWORD currentBlock = 0;
         HKEY hk = nullptr;
-        if (RegOpenKeyExW(HKEY_CURRENT_USER, kGrKey, 0, KEY_READ, &hk) ==
-            ERROR_SUCCESS) {
+        if (RegOpenKeyExW(HKEY_CURRENT_USER, kGrKey, 0, KEY_READ, &hk) == ERROR_SUCCESS) {
             DWORD size = sizeof(currentRate);
             DWORD type = 0;
-            RegQueryValueExW(hk, L"AB2 AudioSampleRate", nullptr, &type,
-                             reinterpret_cast<LPBYTE>(&currentRate), &size);
+            RegQueryValueExW(hk, L"AB2 AudioSampleRate", nullptr, &type, reinterpret_cast<LPBYTE>(&currentRate), &size);
             size = sizeof(currentBlock);
-            RegQueryValueExW(hk, L"AB2 AudioBlockSize", nullptr, &type,
-                             reinterpret_cast<LPBYTE>(&currentBlock), &size);
+            RegQueryValueExW(hk, L"AB2 AudioBlockSize", nullptr, &type, reinterpret_cast<LPBYTE>(&currentBlock), &size);
             RegCloseKey(hk);
         }
         if (currentRate != out.sampleRate) {
             const DWORD backupRate = currentRate ? currentRate : 48000;
             DWORD rateExists = 0;
             HKEY key = nullptr;
-            if (RegOpenKeyExW(HKEY_CURRENT_USER, kGrKey, 0, KEY_READ, &key) ==
-                ERROR_SUCCESS) {
+            if (RegOpenKeyExW(HKEY_CURRENT_USER, kGrKey, 0, KEY_READ, &key) == ERROR_SUCCESS) {
                 DWORD size = sizeof(rateExists);
                 DWORD type = 0;
-                rateExists = (RegQueryValueExW(key, kRateBackup, nullptr,
-                                               &type, nullptr, &size) ==
-                              ERROR_SUCCESS);
+                rateExists = (RegQueryValueExW(key, kRateBackup, nullptr, &type, nullptr, &size) == ERROR_SUCCESS);
                 RegCloseKey(key);
             }
-            if (RegCreateKeyExW(HKEY_CURRENT_USER, kGrKey, 0, nullptr, 0,
-                                KEY_WRITE, nullptr, &key, nullptr) ==
+            if (RegCreateKeyExW(HKEY_CURRENT_USER, kGrKey, 0, nullptr, 0, KEY_WRITE, nullptr, &key, nullptr) ==
                 ERROR_SUCCESS) {
                 if (!rateExists) {
-                    RegSetValueExW(key, kRateBackup, 0, REG_DWORD,
-                                   reinterpret_cast<const BYTE*>(&backupRate),
+                    RegSetValueExW(key, kRateBackup, 0, REG_DWORD, reinterpret_cast<const BYTE *>(&backupRate),
                                    sizeof(backupRate));
-                    RegSetValueExW(key, kBlockBackup, 0, REG_DWORD,
-                                   reinterpret_cast<const BYTE*>(
-                                       &currentBlock),
+                    RegSetValueExW(key, kBlockBackup, 0, REG_DWORD, reinterpret_cast<const BYTE *>(&currentBlock),
                                    sizeof(currentBlock));
                 }
                 RegSetValueExW(key, L"AB2 AudioSampleRate", 0, REG_DWORD,
-                               reinterpret_cast<const BYTE*>(&out.sampleRate),
-                               sizeof(out.sampleRate));
-                const DWORD block = (out.sampleRate / 100) * 1;  // 10 ms
-                RegSetValueExW(key, L"AB2 AudioBlockSize", 0, REG_DWORD,
-                               reinterpret_cast<const BYTE*>(&block),
+                               reinterpret_cast<const BYTE *>(&out.sampleRate), sizeof(out.sampleRate));
+                const DWORD block = (out.sampleRate / 100) * 1; // 10 ms
+                RegSetValueExW(key, L"AB2 AudioBlockSize", 0, REG_DWORD, reinterpret_cast<const BYTE *>(&block),
                                sizeof(block));
                 RegCloseKey(key);
             }
@@ -435,8 +407,8 @@ void fixInputSettings(const std::wstring& device, bool quiet = false) {
 
     if (!quiet) {
         std::wcout << L"Input/output normalised for shared mode:\n"
-                   << L"  capture: " << in.channels << L" ch, render: "
-                   << out.channels << L" ch @ " << out.sampleRate << L" Hz\n"
+                   << L"  capture: " << in.channels << L" ch, render: " << out.channels << L" ch @ " << out.sampleRate
+                   << L" Hz\n"
                    << L"  channel map: " << mapping << L'\n';
     }
 }
@@ -445,55 +417,49 @@ void fixInputSettings(const std::wstring& device, bool quiet = false) {
 // Diagnostics: can a hidden/virtual capture endpoint actually be opened?
 // ---------------------------------------------------------------------------
 
-void probeCapture(const std::wstring& id) {
-    IMMDeviceEnumerator* enumerator = nullptr;
-    if (FAILED(CoCreateInstance(CLSID_MMDeviceEnumerator, nullptr, CLSCTX_ALL,
-                                IID_IMMDeviceEnumerator,
-                                reinterpret_cast<void**>(&enumerator))) ||
+void probeCapture(const std::wstring &id) {
+    IMMDeviceEnumerator *enumerator = nullptr;
+    if (FAILED(CoCreateInstance(CLSID_MMDeviceEnumerator, nullptr, CLSCTX_ALL, IID_IMMDeviceEnumerator,
+                                reinterpret_cast<void **>(&enumerator))) ||
         !enumerator) {
         std::wcerr << L"CoCreateInstance failed\n";
         return;
     }
-    IMMDevice* device = nullptr;
+    IMMDevice *device = nullptr;
     HRESULT hr = enumerator->GetDevice(id.c_str(), &device);
     enumerator->Release();
     if (FAILED(hr) || !device) {
         std::wcerr << L"GetDevice failed: 0x" << std::hex << hr << L'\n';
         return;
     }
-    std::wcout << L"Endpoint: " << propertyString(device, PKEY_Device_FriendlyName)
-               << L'\n';
+    std::wcout << L"Endpoint: " << propertyString(device, PKEY_Device_FriendlyName) << L'\n';
 
-    ::IAudioClient* client = nullptr;
-    hr = device->Activate(IID_IAudioClient, CLSCTX_ALL, nullptr,
-                          reinterpret_cast<void**>(&client));
+    ::IAudioClient *client = nullptr;
+    hr = device->Activate(IID_IAudioClient, CLSCTX_ALL, nullptr, reinterpret_cast<void **>(&client));
     device->Release();
     if (FAILED(hr) || !client) {
         std::wcerr << L"Activate failed: 0x" << std::hex << hr << L'\n';
         return;
     }
-    WAVEFORMATEX* format = nullptr;
+    WAVEFORMATEX *format = nullptr;
     hr = client->GetMixFormat(&format);
     if (FAILED(hr) || !format) {
         std::wcerr << L"GetMixFormat failed: 0x" << std::hex << hr << L'\n';
         client->Release();
         return;
     }
-    std::wcout << L"Mix format: " << format->nChannels << L" ch, "
-               << format->nSamplesPerSec << L" Hz, "
+    std::wcout << L"Mix format: " << format->nChannels << L" ch, " << format->nSamplesPerSec << L" Hz, "
                << format->wBitsPerSample << L" bit\n";
 
-    hr = client->Initialize(AUDCLNT_SHAREMODE_SHARED, 0, 300000, 0,
-                            format, nullptr);
+    hr = client->Initialize(AUDCLNT_SHAREMODE_SHARED, 0, 300000, 0, format, nullptr);
     CoTaskMemFree(format);
     std::wcout << L"Initialize: 0x" << std::hex << hr << L'\n';
     if (FAILED(hr)) {
         client->Release();
         return;
     }
-    ::IAudioCaptureClient* capture = nullptr;
-    hr = client->GetService(IID_IAudioCaptureClient,
-                            reinterpret_cast<void**>(&capture));
+    ::IAudioCaptureClient *capture = nullptr;
+    hr = client->GetService(IID_IAudioCaptureClient, reinterpret_cast<void **>(&capture));
     std::wcout << L"GetService(capture): 0x" << std::hex << hr << L'\n';
     if (SUCCEEDED(hr) && capture) {
         client->Start();
@@ -502,24 +468,23 @@ void probeCapture(const std::wstring& id) {
         const DWORD end = GetTickCount() + 2000;
         while (GetTickCount() < end) {
             UINT32 packet = 0;
-            if (FAILED(capture->GetNextPacketSize(&packet))) break;
+            if (FAILED(capture->GetNextPacketSize(&packet)))
+                break;
             if (packet == 0) {
                 Sleep(10);
                 continue;
             }
-            BYTE* data = nullptr;
+            BYTE *data = nullptr;
             UINT32 count = 0;
             DWORD flags = 0;
-            if (SUCCEEDED(capture->GetBuffer(&data, &count, &flags,
-                                             nullptr, nullptr))) {
+            if (SUCCEEDED(capture->GetBuffer(&data, &count, &flags, nullptr, nullptr))) {
                 frames += count;
                 packets++;
                 capture->ReleaseBuffer(count);
             }
         }
         client->Stop();
-        std::wcout << L"Captured " << frames << L" frames in " << packets
-                   << L" packets over 2 seconds\n";
+        std::wcout << L"Captured " << frames << L" frames in " << packets << L" packets over 2 seconds\n";
         capture->Release();
     }
     client->Release();
@@ -531,7 +496,8 @@ void probeCapture(const std::wstring& id) {
 
 std::wstring processNameFromPid(DWORD pid) {
     HANDLE h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
-    if (!h) return {};
+    if (!h)
+        return {};
     wchar_t buffer[MAX_PATH]{};
     DWORD size = MAX_PATH;
     std::wstring name;
@@ -543,17 +509,14 @@ std::wstring processNameFromPid(DWORD pid) {
 }
 
 void listSessions() {
-    IMMDeviceEnumerator* enumerator = nullptr;
-    if (FAILED(CoCreateInstance(CLSID_MMDeviceEnumerator, nullptr, CLSCTX_ALL,
-                                IID_IMMDeviceEnumerator,
-                                reinterpret_cast<void**>(&enumerator))) ||
+    IMMDeviceEnumerator *enumerator = nullptr;
+    if (FAILED(CoCreateInstance(CLSID_MMDeviceEnumerator, nullptr, CLSCTX_ALL, IID_IMMDeviceEnumerator,
+                                reinterpret_cast<void **>(&enumerator))) ||
         !enumerator) {
         return;
     }
-    IMMDeviceCollection* collection = nullptr;
-    if (FAILED(enumerator->EnumAudioEndpoints(eAll, DEVICE_STATE_ACTIVE,
-                                              &collection)) ||
-        !collection) {
+    IMMDeviceCollection *collection = nullptr;
+    if (FAILED(enumerator->EnumAudioEndpoints(eAll, DEVICE_STATE_ACTIVE, &collection)) || !collection) {
         enumerator->Release();
         return;
     }
@@ -561,35 +524,31 @@ void listSessions() {
     collection->GetCount(&count);
     std::wcout << L"Live audio sessions by endpoint:\n";
     for (UINT i = 0; i < count; ++i) {
-        IMMDevice* device = nullptr;
-        if (FAILED(collection->Item(i, &device)) || !device) continue;
-        const std::wstring name =
-            propertyString(device, PKEY_Device_FriendlyName);
-        IAudioSessionManager2* manager = nullptr;
-        if (SUCCEEDED(device->Activate(IID_IAudioSessionManager2, CLSCTX_ALL,
-                                       nullptr,
-                                       reinterpret_cast<void**>(&manager))) &&
+        IMMDevice *device = nullptr;
+        if (FAILED(collection->Item(i, &device)) || !device)
+            continue;
+        const std::wstring name = propertyString(device, PKEY_Device_FriendlyName);
+        IAudioSessionManager2 *manager = nullptr;
+        if (SUCCEEDED(device->Activate(IID_IAudioSessionManager2, CLSCTX_ALL, nullptr,
+                                       reinterpret_cast<void **>(&manager))) &&
             manager) {
-            IAudioSessionEnumerator* sessions = nullptr;
-            if (SUCCEEDED(manager->GetSessionEnumerator(&sessions)) &&
-                sessions) {
+            IAudioSessionEnumerator *sessions = nullptr;
+            if (SUCCEEDED(manager->GetSessionEnumerator(&sessions)) && sessions) {
                 int sessionCount = 0;
                 sessions->GetCount(&sessionCount);
                 for (int s = 0; s < sessionCount; ++s) {
-                    IAudioSessionControl* control = nullptr;
+                    IAudioSessionControl *control = nullptr;
                     if (FAILED(sessions->GetSession(s, &control)) || !control)
                         continue;
-                    IAudioSessionControl2* control2 = nullptr;
-                    if (SUCCEEDED(control->QueryInterface(
-                            IID_IAudioSessionControl2,
-                            reinterpret_cast<void**>(&control2))) &&
+                    IAudioSessionControl2 *control2 = nullptr;
+                    if (SUCCEEDED(
+                            control->QueryInterface(IID_IAudioSessionControl2, reinterpret_cast<void **>(&control2))) &&
                         control2) {
                         DWORD pid = 0;
                         control2->GetProcessId(&pid);
                         const std::wstring proc = processNameFromPid(pid);
                         if (!proc.empty()) {
-                            std::wcout << L"  " << name << L" <- " << proc
-                                       << L" (pid " << pid << L")\n";
+                            std::wcout << L"  " << name << L" <- " << proc << L" (pid " << pid << L")\n";
                         }
                         control2->Release();
                     }
@@ -610,10 +569,9 @@ void listSessions() {
 // ---------------------------------------------------------------------------
 
 void listDevices() {
-    IMMDeviceEnumerator* enumerator = nullptr;
-    if (FAILED(CoCreateInstance(CLSID_MMDeviceEnumerator, nullptr, CLSCTX_ALL,
-                                IID_IMMDeviceEnumerator,
-                                reinterpret_cast<void**>(&enumerator))) ||
+    IMMDeviceEnumerator *enumerator = nullptr;
+    if (FAILED(CoCreateInstance(CLSID_MMDeviceEnumerator, nullptr, CLSCTX_ALL, IID_IMMDeviceEnumerator,
+                                reinterpret_cast<void **>(&enumerator))) ||
         !enumerator) {
         std::wcerr << L"Could not create MMDeviceEnumerator.\n";
         return;
@@ -622,21 +580,17 @@ void listDevices() {
     std::wstring defRender;
     std::wstring defCapture;
     const EDataFlow flows[] = {eRender, eCapture};
-    std::wstring* defaults[] = {&defRender, &defCapture};
+    std::wstring *defaults[] = {&defRender, &defCapture};
     for (int i = 0; i < 2; ++i) {
-        IMMDevice* d = nullptr;
-        if (SUCCEEDED(enumerator->GetDefaultAudioEndpoint(flows[i],
-                                                          eMultimedia, &d)) &&
-            d) {
+        IMMDevice *d = nullptr;
+        if (SUCCEEDED(enumerator->GetDefaultAudioEndpoint(flows[i], eMultimedia, &d)) && d) {
             *defaults[i] = propertyString(d, PKEY_Device_FriendlyName);
             d->Release();
         }
     }
 
-    IMMDeviceCollection* collection = nullptr;
-    if (FAILED(enumerator->EnumAudioEndpoints(eAll, DEVICE_STATE_ACTIVE,
-                                              &collection)) ||
-        !collection) {
+    IMMDeviceCollection *collection = nullptr;
+    if (FAILED(enumerator->EnumAudioEndpoints(eAll, DEVICE_STATE_ACTIVE, &collection)) || !collection) {
         enumerator->Release();
         return;
     }
@@ -644,17 +598,14 @@ void listDevices() {
     collection->GetCount(&count);
     std::wcout << L"Active audio endpoints (default marked with *):\n";
     for (UINT i = 0; i < count; ++i) {
-        IMMDevice* device = nullptr;
-        if (FAILED(collection->Item(i, &device)) || !device) continue;
-        const std::wstring name =
-            propertyString(device, PKEY_Device_FriendlyName);
-        const std::wstring desc =
-            propertyString(device, PKEY_Device_DeviceDesc);
+        IMMDevice *device = nullptr;
+        if (FAILED(collection->Item(i, &device)) || !device)
+            continue;
+        const std::wstring name = propertyString(device, PKEY_Device_FriendlyName);
+        const std::wstring desc = propertyString(device, PKEY_Device_DeviceDesc);
         EDataFlow flow = eAll;
-        IMMEndpoint* endpoint = nullptr;
-        HRESULT hrQi = device->QueryInterface(IID_IMMEndpoint,
-                                              reinterpret_cast<void**>(
-                                                  &endpoint));
+        IMMEndpoint *endpoint = nullptr;
+        HRESULT hrQi = device->QueryInterface(IID_IMMEndpoint, reinterpret_cast<void **>(&endpoint));
         if (SUCCEEDED(hrQi) && endpoint) {
             endpoint->GetDataFlow(&flow);
             endpoint->Release();
@@ -669,19 +620,18 @@ void listDevices() {
         if (flow == eAll && !id.empty()) {
             const std::wstring guid = id.substr(id.find_last_of(L'{'));
             if (!guid.empty()) {
-                std::wstring path =
-                    L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\"
-                    L"MMDevices\\Audio\\Render\\" + guid;
+                std::wstring path = L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\"
+                                    L"MMDevices\\Audio\\Render\\" +
+                                    guid;
                 HKEY hk = nullptr;
-                if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, path.c_str(), 0,
-                                  KEY_READ, &hk) == ERROR_SUCCESS) {
+                if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, path.c_str(), 0, KEY_READ, &hk) == ERROR_SUCCESS) {
                     flow = eRender;
                     RegCloseKey(hk);
                 } else {
                     path = L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\"
-                           L"MMDevices\\Audio\\Capture\\" + guid;
-                    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, path.c_str(), 0,
-                                      KEY_READ, &hk) == ERROR_SUCCESS) {
+                           L"MMDevices\\Audio\\Capture\\" +
+                           guid;
+                    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, path.c_str(), 0, KEY_READ, &hk) == ERROR_SUCCESS) {
                         flow = eCapture;
                         RegCloseKey(hk);
                     }
@@ -689,23 +639,19 @@ void listDevices() {
             }
         }
         int channels = -1;
-        IAudioClient* client = nullptr;
-        if (SUCCEEDED(device->Activate(IID_IAudioClient, CLSCTX_ALL, nullptr,
-                                       reinterpret_cast<void**>(&client))) &&
+        IAudioClient *client = nullptr;
+        if (SUCCEEDED(device->Activate(IID_IAudioClient, CLSCTX_ALL, nullptr, reinterpret_cast<void **>(&client))) &&
             client) {
-            WAVEFORMATEX* format = nullptr;
+            WAVEFORMATEX *format = nullptr;
             if (SUCCEEDED(client->GetMixFormat(&format)) && format) {
                 channels = format->nChannels;
                 CoTaskMemFree(format);
             }
             client->Release();
         }
-        const bool isDefault =
-            (flow == eRender) ? (name == defRender) : (name == defCapture);
-        std::wcout << (isDefault ? L" * " : L"   ")
-                   << (flow == eRender ? L"[OUT] " : L"[IN ] ")
-                   << name << L"  (desc: " << desc << L", ch: "
-                   << channels << L", id: " << id << L")\n";
+        const bool isDefault = (flow == eRender) ? (name == defRender) : (name == defCapture);
+        std::wcout << (isDefault ? L" * " : L"   ") << (flow == eRender ? L"[OUT] " : L"[IN ] ") << name << L"  (desc: "
+                   << desc << L", ch: " << channels << L", id: " << id << L")\n";
         device->Release();
     }
     collection->Release();
@@ -722,9 +668,9 @@ std::wstring currentDevice() {
 
 void printStatus() {
     const std::wstring dev = currentDevice();
-    std::wcout << L"Guitar Rig 6 audio device: "
-               << (dev.empty() ? L"(not configured)" : dev) << L'\n';
-    if (dev.empty()) return;
+    std::wcout << L"Guitar Rig 6 audio device: " << (dev.empty() ? L"(not configured)" : dev) << L'\n';
+    if (dev.empty())
+        return;
     if (isSharedModeDevice(dev)) {
         std::wcout << L"Mode: SHARED - other apps can play at the same time.\n";
     } else if (isExclusiveDevice(dev)) {
@@ -732,13 +678,11 @@ void printStatus() {
     } else {
         std::wcout << L"Mode: unknown.\n";
     }
-    const std::wstring backup =
-        regGetString(HKEY_CURRENT_USER, kGrKey, kBackupValue);
+    const std::wstring backup = regGetString(HKEY_CURRENT_USER, kGrKey, kBackupValue);
     if (!backup.empty()) {
         std::wcout << L"Saved original device: " << backup << L'\n';
     }
-    std::wcout << L"Guitar Rig running: " << (isGrRunning() ? L"yes" : L"no")
-               << L'\n';
+    std::wcout << L"Guitar Rig running: " << (isGrRunning() ? L"yes" : L"no") << L'\n';
 }
 
 bool apply(bool quiet = false) {
@@ -760,8 +704,7 @@ bool apply(bool quiet = false) {
     }
 
     // Keep the very first original device for a clean restore.
-    const std::wstring backup =
-        regGetString(HKEY_CURRENT_USER, kGrKey, kBackupValue);
+    const std::wstring backup = regGetString(HKEY_CURRENT_USER, kGrKey, kBackupValue);
     if (backup.empty() && !current.empty()) {
         regSetString(HKEY_CURRENT_USER, kGrKey, kBackupValue, current);
     }
@@ -775,16 +718,14 @@ bool apply(bool quiet = false) {
 
     if (!quiet) {
         std::wcout << L"Patched Guitar Rig 6 audio device:\n"
-                   << L"  from: " << (current.empty() ? L"(none)" : current)
-                   << L"\n  to:   " << target << L'\n';
+                   << L"  from: " << (current.empty() ? L"(none)" : current) << L"\n  to:   " << target << L'\n';
     }
     return true;
 }
 
 bool restore() {
     const std::wstring current = currentDevice();
-    const std::wstring backup =
-        regGetString(HKEY_CURRENT_USER, kGrKey, kBackupValue);
+    const std::wstring backup = regGetString(HKEY_CURRENT_USER, kGrKey, kBackupValue);
     if (backup.empty()) {
         std::wcerr << L"No saved original device to restore.\n";
         return false;
@@ -797,12 +738,10 @@ bool restore() {
 
     // Restore the channel map and rate we changed for shared mode.
     const std::wstring ioName = L"AB2 AudioIO [" + current + L"]";
-    const std::wstring ioBackup = regGetString(
-        HKEY_CURRENT_USER, kGrKey, (ioName + L".GR6AudioBridgeBackup").c_str());
+    const std::wstring ioBackup = regGetString(HKEY_CURRENT_USER, kGrKey, (ioName + L".GR6AudioBridgeBackup").c_str());
     if (!ioBackup.empty()) {
         regSetString(HKEY_CURRENT_USER, kGrKey, ioName.c_str(), ioBackup);
-        regDeleteValue(HKEY_CURRENT_USER, kGrKey,
-                       (ioName + L".GR6AudioBridgeBackup").c_str());
+        regDeleteValue(HKEY_CURRENT_USER, kGrKey, (ioName + L".GR6AudioBridgeBackup").c_str());
     }
     if (regGetDword(HKEY_CURRENT_USER, kGrKey, kRateBackup, 0) != 0) {
         regSetDword(HKEY_CURRENT_USER, kGrKey, L"AB2 AudioSampleRate",
@@ -817,40 +756,40 @@ bool restore() {
     return true;
 }
 
-std::wstring findGuitarRigExe(const std::wstring& overridePath) {
-    if (!overridePath.empty()) return overridePath;
+std::wstring findGuitarRigExe(const std::wstring &overridePath) {
+    if (!overridePath.empty())
+        return overridePath;
     std::wstring path;
     DWORD size = MAX_PATH;
     std::vector<wchar_t> buf(size);
-    LONG rc = RegQueryValueExW(HKEY_LOCAL_MACHINE,
-                               L"SOFTWARE\\Native Instruments\\Guitar Rig 6",
-                               nullptr, nullptr, nullptr, &size);
+    LONG rc = RegQueryValueExW(HKEY_LOCAL_MACHINE, L"SOFTWARE\\Native Instruments\\Guitar Rig 6", nullptr, nullptr,
+                               nullptr, &size);
     if (rc == ERROR_SUCCESS && size > sizeof(wchar_t)) {
         buf.assign(size / sizeof(wchar_t) + 1, L'\0');
         DWORD type = 0;
-        if (RegQueryValueExW(HKEY_LOCAL_MACHINE,
-                             L"SOFTWARE\\Native Instruments\\Guitar Rig 6",
-                             nullptr, &type,
-                             reinterpret_cast<LPBYTE>(buf.data()),
-                             &size) == ERROR_SUCCESS) {
+        if (RegQueryValueExW(HKEY_LOCAL_MACHINE, L"SOFTWARE\\Native Instruments\\Guitar Rig 6", nullptr, &type,
+                             reinterpret_cast<LPBYTE>(buf.data()), &size) == ERROR_SUCCESS) {
             path = buf.data();
             trimTrailingNul(path);
         }
     }
-    if (!path.empty() && PathFileExistsW(path.c_str())) return path;
+    if (!path.empty() && PathFileExistsW(path.c_str()))
+        return path;
 
-    const wchar_t* candidates[] = {
+    const wchar_t *candidates[] = {
         L"C:\\Program Files\\Native Instruments\\Guitar Rig 6\\Guitar Rig 6.exe",
         L"C:\\Program Files (x86)\\Native Instruments\\Guitar Rig 6\\Guitar Rig 6.exe",
     };
-    for (const wchar_t* c : candidates) {
-        if (PathFileExistsW(c)) return c;
+    for (const wchar_t *c : candidates) {
+        if (PathFileExistsW(c))
+            return c;
     }
     return {};
 }
 
-int launch(const std::wstring& exeOverride) {
-    if (!apply()) return 1;
+int launch(const std::wstring &exeOverride) {
+    if (!apply())
+        return 1;
     const std::wstring exe = findGuitarRigExe(exeOverride);
     if (exe.empty()) {
         std::wcerr << L"Guitar Rig 6.exe not found.\n";
@@ -863,8 +802,7 @@ int launch(const std::wstring& exeOverride) {
     std::wstring cmd = L"\"" + exe + L"\"";
     std::vector<wchar_t> mutableCmd(cmd.begin(), cmd.end());
     mutableCmd.push_back(L'\0');
-    if (!CreateProcessW(exe.c_str(), mutableCmd.data(), nullptr, nullptr,
-                        FALSE, 0, nullptr, nullptr, &si, &pi)) {
+    if (!CreateProcessW(exe.c_str(), mutableCmd.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi)) {
         std::wcerr << L"CreateProcess failed (" << GetLastError() << L").\n";
         return 1;
     }
@@ -877,9 +815,9 @@ int launch(const std::wstring& exeOverride) {
 }
 
 int watch(int intervalSeconds) {
-    if (intervalSeconds < 1) intervalSeconds = 3;
-    std::wcout << L"Watching Guitar Rig 6 audio mode every "
-               << intervalSeconds << L"s. Press Ctrl+C to stop.\n";
+    if (intervalSeconds < 1)
+        intervalSeconds = 3;
+    std::wcout << L"Watching Guitar Rig 6 audio mode every " << intervalSeconds << L"s. Press Ctrl+C to stop.\n";
     for (;;) {
         if (isGrRunning()) {
             const std::wstring dev = currentDevice();
@@ -889,32 +827,30 @@ int watch(int intervalSeconds) {
                 apply(true);
             }
         }
-        std::this_thread::sleep_for(
-            std::chrono::seconds(intervalSeconds));
+        std::this_thread::sleep_for(std::chrono::seconds(intervalSeconds));
     }
 }
 
 int usage() {
-    std::wcout
-        << L"GR6AudioBridge - make Guitar Rig 6 share its audio output\n\n"
-        << L"Usage: GR6AudioBridge.exe [command] [options]\n\n"
-        << L"Commands:\n"
-        << L"  status              Show the current Guitar Rig audio device\n"
-        << L"  devices             List live audio endpoints and channel counts\n"
-        << L"  sessions            Show which apps are using which endpoint\n"
-        << L"  probecapture <id>   Test whether an endpoint can be captured\n"
-        << L"  apply               Switch to shared mode + fix input mapping\n"
-        << L"  fixinput            Re-apply just the input/rate mapping fix\n"
-        << L"  restore             Restore the original audio device\n"
-        << L"  launch [--exe PATH] Patch, start Guitar Rig 6, wait for exit\n"
-        << L"  watch [seconds]     Re-apply whenever GR6 reverts to exclusive\n"
-        << L"  help                Show this help\n";
+    std::wcout << L"GR6AudioBridge - make Guitar Rig 6 share its audio output\n\n"
+               << L"Usage: GR6AudioBridge.exe [command] [options]\n\n"
+               << L"Commands:\n"
+               << L"  status              Show the current Guitar Rig audio device\n"
+               << L"  devices             List live audio endpoints and channel counts\n"
+               << L"  sessions            Show which apps are using which endpoint\n"
+               << L"  probecapture <id>   Test whether an endpoint can be captured\n"
+               << L"  apply               Switch to shared mode + fix input mapping\n"
+               << L"  fixinput            Re-apply just the input/rate mapping fix\n"
+               << L"  restore             Restore the original audio device\n"
+               << L"  launch [--exe PATH] Patch, start Guitar Rig 6, wait for exit\n"
+               << L"  watch [seconds]     Re-apply whenever GR6 reverts to exclusive\n"
+               << L"  help                Show this help\n";
     return 0;
 }
 
-}  // namespace
+} // namespace
 
-int wmain(int argc, wchar_t** argv) {
+int wmain(int argc, wchar_t **argv) {
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
 
     std::wstring command = L"apply";
@@ -924,10 +860,8 @@ int wmain(int argc, wchar_t** argv) {
 
     for (int i = 1; i < argc; ++i) {
         const std::wstring arg = argv[i];
-        if (arg == L"status" || arg == L"devices" || arg == L"sessions" ||
-            arg == L"probecapture" || arg == L"apply" || arg == L"fixinput" ||
-            arg == L"restore" || arg == L"launch" || arg == L"watch" ||
-            arg == L"help") {
+        if (arg == L"status" || arg == L"devices" || arg == L"sessions" || arg == L"probecapture" || arg == L"apply" ||
+            arg == L"fixinput" || arg == L"restore" || arg == L"launch" || arg == L"watch" || arg == L"help") {
             command = arg;
         } else if (arg == L"--exe" && i + 1 < argc) {
             exeOverride = argv[++i];

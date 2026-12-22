@@ -1,0 +1,41 @@
+name: CodeQL
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "0 6 * * 1"
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  analyze:
+    name: Analyze (C++)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v3
+        with:
+          languages: cpp
+
+      - name: Build (GR6CableBridge)
+        run: |
+          cmake -S GR6CableBridge -B GR6CableBridge/build -DCMAKE_BUILD_TYPE=Release
+          cmake --build GR6CableBridge/build --config Release
+
+      - name: Build (GR6AudioBridge)
+        run: |
+          cmake -S GR6AudioBridge -B GR6AudioBridge/build -DCMAKE_BUILD_TYPE=Release
+          cmake --build GR6AudioBridge/build --config Release
+
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@v3
+        with:
+          category: "/language:cpp"
