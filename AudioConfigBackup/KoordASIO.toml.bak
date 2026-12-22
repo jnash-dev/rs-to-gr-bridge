@@ -1,0 +1,10 @@
+backend = "Windows WASAPI"
+bufferSizeSamples = 128
+
+[input]
+suggestedLatencySeconds = 0.0
+wasapiExclusiveMode = false
+
+[output]
+suggestedLatencySeconds = 0.0
+wasapiExclusiveMode = false

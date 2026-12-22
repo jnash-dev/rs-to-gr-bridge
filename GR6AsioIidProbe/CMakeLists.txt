@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.25)
+project(GR6AsioIidProbe LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 17)
+add_executable(GR6AsioIidProbe main.cpp)
+target_link_libraries(GR6AsioIidProbe PRIVATE ole32 uuid)

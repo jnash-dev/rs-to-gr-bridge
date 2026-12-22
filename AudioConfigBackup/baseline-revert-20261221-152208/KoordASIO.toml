@@ -1,0 +1,11 @@
+backend = "Windows WASAPI"
+bufferSizeSamples = 128
+
+[input]
+suggestedLatencySeconds = 0.0
+wasapiExclusiveMode = false
+
+[output]
+device = "CABLE Input (VB-Audio Virtual Cable)"
+suggestedLatencySeconds = 0.0
+wasapiExclusiveMode = false
