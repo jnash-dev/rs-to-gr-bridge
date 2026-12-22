@@ -64,18 +64,26 @@ static IMMDevice *findCapture(IMMDeviceEnumerator *en, const std::wstring &needl
     UINT count = 0;
     col->GetCount(&count);
     IMMDevice *match = nullptr;
-    for (UINT i = 0; i < count && !match; ++i) {
+    IMMDevice *exact = nullptr;
+    for (UINT i = 0; i < count; ++i) {
         IMMDevice *d = nullptr;
         if (FAILED(col->Item(i, &d)) || !d)
             continue;
         std::wstring name = getName(d);
         std::wcout << L"  capture: " << name << L"\n";
-        if (name.find(needle) != std::wstring::npos)
+        if (name == needle && !exact)
+            exact = d;
+        else if (name.find(needle) != std::wstring::npos && !match)
             match = d;
         else
             d->Release();
     }
     col->Release();
+    if (exact) {
+        if (match)
+            match->Release();
+        return exact;
+    }
     return match;
 }
 
@@ -192,7 +200,7 @@ int wmain(int argc, wchar_t **argv) {
                << renWfx->wBitsPerSample << L"\n";
 
     // Use native formats and resample if needed.
-    int bufferMs = 6;
+    int bufferMs = 100;
     for (int i = 1; i < argc; ++i) {
         std::wstring a = argv[i];
         if (a == L"--buffer-ms" && i + 1 < argc)
@@ -200,8 +208,8 @@ int wmain(int argc, wchar_t **argv) {
     }
     if (bufferMs < 2)
         bufferMs = 2;
-    if (bufferMs > 100)
-        bufferMs = 100;
+    if (bufferMs > 200)
+        bufferMs = 200;
     REFERENCE_TIME bufDur = (REFERENCE_TIME)bufferMs * 10000;
     std::wcout << L"Buffer: " << bufferMs << L" ms\n";
     DWORD streamFlags = AUDCLNT_STREAMFLAGS_EVENTCALLBACK;
@@ -256,12 +264,13 @@ int wmain(int argc, wchar_t **argv) {
         return 6;
     }
 
-    // Pre-fill render buffer with silence.
+    // Pre-fill render buffer to half with silence.
     {
         BYTE *silence = nullptr;
         UINT32 pad0 = 0;
         renClient->GetCurrentPadding(&pad0);
-        UINT32 avail0 = renBuf - pad0;
+        UINT32 target0 = renBuf / 2;
+        UINT32 avail0 = (target0 > pad0) ? (target0 - pad0) : 0;
         if (avail0 > 0 && SUCCEEDED(ren->GetBuffer(avail0, &silence))) {
             memset(silence, 0, (size_t)avail0 * renWfx->nBlockAlign);
             ren->ReleaseBuffer(avail0, AUDCLNT_BUFFERFLAGS_SILENT);
@@ -346,6 +355,22 @@ int wmain(int argc, wchar_t **argv) {
                 if (outFrames == 0)
                     outFrames = 1;
             }
+            // Clock-drift compensation: keep render buffer around half-full.
+            UINT32 targetPad = renBuf / 2;
+            int maxAdj = 4;
+            if ((int)outFrames + maxAdj > (int)rAvail)
+                maxAdj = (int)rAvail - (int)outFrames;
+            if (maxAdj < 0)
+                maxAdj = 0;
+            if (rPad < targetPad / 2 && maxAdj > 0) {
+                outFrames += (UINT32)maxAdj; // buffer draining: produce more
+            } else if (rPad < (targetPad * 3) / 4 && outFrames + 1 <= rAvail) {
+                outFrames += 1;
+            } else if (rPad > (targetPad * 3) / 2 && outFrames > 4) {
+                outFrames -= 4; // buffer filling: produce less
+            } else if (rPad > (targetPad * 5) / 4 && outFrames > 1) {
+                outFrames -= 1;
+            }
             if (outFrames > rAvail) {
                 outFrames = rAvail;
                 truncPackets++;
@@ -353,38 +378,36 @@ int wmain(int argc, wchar_t **argv) {
 
             BYTE *renData = nullptr;
             if (SUCCEEDED(ren->GetBuffer(outFrames, &renData))) {
+                const bool capFloat = (capWfx->wBitsPerSample == 32);
+                const bool renFloat = (renWfx->wBitsPerSample == 32);
                 if (flags & AUDCLNT_BUFFERFLAGS_SILENT) {
                     memset(renData, 0, (size_t)outFrames * renWfx->nBlockAlign);
                     ren->ReleaseBuffer(outFrames, AUDCLNT_BUFFERFLAGS_SILENT);
+                } else if (capFloat && renFloat) {
+                    const float *in = reinterpret_cast<const float *>(capData);
+                    float *out = reinterpret_cast<float *>(renData);
+                    UINT32 capCh = capWfx->nChannels;
+                    UINT32 renCh = renWfx->nChannels;
+                    for (UINT32 of = 0; of < outFrames; ++of) {
+                        double srcPos = (double)of * (double)capFrames / (double)outFrames;
+                        UINT32 i0 = (UINT32)srcPos;
+                        UINT32 i1 = (i0 + 1 < capFrames) ? (i0 + 1) : i0;
+                        double t = srcPos - i0;
+                        for (UINT32 ch = 0; ch < renCh; ++ch) {
+                            UINT32 c0 = ch < capCh ? ch : (capCh ? capCh - 1 : 0);
+                            float s0 = in[i0 * capCh + c0];
+                            float s1 = in[i1 * capCh + c0];
+                            out[of * renCh + ch] = (float)((1.0 - t) * s0 + t * s1);
+                        }
+                    }
+                    ren->ReleaseBuffer(outFrames, 0);
                 } else if (!needResample) {
                     size_t bytes = (size_t)outFrames * renWfx->nBlockAlign;
                     memcpy(renData, capData, bytes);
                     ren->ReleaseBuffer(outFrames, 0);
                 } else {
-                    const bool capFloat = (capWfx->wBitsPerSample == 32);
-                    const bool renFloat = (renWfx->wBitsPerSample == 32);
-                    UINT32 capCh = capWfx->nChannels;
-                    UINT32 renCh = renWfx->nChannels;
-                    if (capFloat && renFloat) {
-                        const float *in = reinterpret_cast<const float *>(capData);
-                        float *out = reinterpret_cast<float *>(renData);
-                        for (UINT32 of = 0; of < outFrames; ++of) {
-                            double srcPos = (double)of * (double)capFrames / (double)outFrames;
-                            UINT32 i0 = (UINT32)srcPos;
-                            UINT32 i1 = (i0 + 1 < capFrames) ? (i0 + 1) : i0;
-                            double t = srcPos - i0;
-                            for (UINT32 ch = 0; ch < renCh; ++ch) {
-                                UINT32 c0 = ch < capCh ? ch : (capCh ? capCh - 1 : 0);
-                                float s0 = in[i0 * capCh + c0];
-                                float s1 = in[i1 * capCh + c0];
-                                out[of * renCh + ch] = (float)((1.0 - t) * s0 + t * s1);
-                            }
-                        }
-                        ren->ReleaseBuffer(outFrames, 0);
-                    } else {
-                        memset(renData, 0, (size_t)outFrames * renWfx->nBlockAlign);
-                        ren->ReleaseBuffer(outFrames, AUDCLNT_BUFFERFLAGS_SILENT);
-                    }
+                    memset(renData, 0, (size_t)outFrames * renWfx->nBlockAlign);
+                    ren->ReleaseBuffer(outFrames, AUDCLNT_BUFFERFLAGS_SILENT);
                 }
                 totalOutFrames += outFrames;
             }
@@ -392,9 +415,11 @@ int wmain(int argc, wchar_t **argv) {
         }
         DWORD now = GetTickCount();
         if (now - lastLog >= 1000) {
+            UINT32 logPad = 0;
+            renClient->GetCurrentPadding(&logPad);
             log << "t=" << now << " pkts=" << packets << " capFrames=" << totalCapFrames
                 << " outFrames=" << totalOutFrames << " silent=" << silentPackets << " dropNoSpace=" << droppedNoSpace
-                << " trunc=" << truncPackets << std::endl;
+                << " trunc=" << truncPackets << " pad=" << logPad << " renBuf=" << renBuf << std::endl;
             log.flush();
             lastLog = now;
         }

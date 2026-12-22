@@ -54,12 +54,16 @@ Audio is routed like this:
    ```powershell
    cmake -S .\GR6CableBridge -B .\GR6CableBridge\build
    cmake --build .\GR6CableBridge\build --config Release
-   .\GR6CableBridge\build\Release\GR6CableBridge.exe --capture "CABLE Output" --render "Realtek USB Audio" --buffer-ms 100
+   .\GR6CableBridge.exe --capture "CABLE Output (VB-Audio Virtual Cable)" --render "Realtek USB Audio" --buffer-ms 100
    ```
 
-   Replace `Realtek USB Audio` with part of your speaker/headphone device name if needed.
+   Use the exact capture name `CABLE Output (VB-Audio Virtual Cable)` (not `CABLE Output (2- ...)`), and replace `Realtek USB Audio` with part of your speaker/headphone device name if needed.
 
 5. Play your guitar in Guitar Rig 6.
+
+## Recording in Audacity
+
+Record from `CABLE Output (VB-Audio Virtual Cable)` (48 kHz, stereo) using Host `MME` or `Windows WASAPI`. This captures Guitar Rig's processed sound directly — you don't need to record from your speakers.
 
 ## Bridge options
 
@@ -78,7 +82,7 @@ Audio is routed like this:
 
 ### Crackling, popping, or garbled sound
 
-- **Sample rate mismatch is the most common cause.** CABLE Input and CABLE Output must use the same sample rate (48 kHz recommended).
+- **Sample rate mismatch is the most common cause.** Make sure VB-CABLE's internal sample rate and both CABLE endpoints are `48000 Hz`. If an extra `CABLE Output (2- ...)` device appears at 44.1 kHz, don't use it — select `CABLE Output (VB-Audio Virtual Cable)`.
 - Raise the KoordASIO buffer size (for example `480`).
 - Raise the bridge buffer: `--buffer-ms 100`.
 
